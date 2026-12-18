@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <utility>
+#include <stdexcept>
 
 template <typename T, typename Alloc = std::allocator<T>>
 class Vector {
@@ -38,6 +39,19 @@ public:
 	const_iterator end() const noexcept;
 	const_iterator cbegin() const noexcept;
 	const_iterator cend() const noexcept;
+
+	T* data() noexcept;
+	const T* data() const noexcept;
+	T& front() noexcept;
+	const T& front() const noexcept;
+	T& back() noexcept;
+	const T& back() const noexcept;
+	T& at(std::size_t index);
+	const T& at(std::size_t index) const;
+	void pop_back();
+	void clear();
+	template <typename... Args>
+	void emplace_back(Args&&... args);
 
 private:
 	Alloc alloc_;

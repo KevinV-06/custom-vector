@@ -445,3 +445,216 @@ TEST_CASE("iterators") {
 	}
 }
 
+TEST_CASE("data is null on a new vector") {
+	Vector<int> v;
+
+	REQUIRE(v.data() == nullptr);
+}
+
+TEST_CASE("data, front, and back") {
+	Vector<int> v;
+	v.push_back(1);
+	v.push_back(2);
+	v.push_back(3);
+
+	REQUIRE(*v.data() == 1);
+	REQUIRE(v.data()[2] == 3);
+	REQUIRE(v.front() == 1);
+	REQUIRE(v.back() == 3);
+}
+
+TEST_CASE("front and back return references") {
+	Vector<int> v;
+	v.push_back(1);
+	v.push_back(2);
+	v.push_back(3);
+
+	v.front() = 99;
+	v.back() = 77;
+
+	REQUIRE(v[0] == 99);
+	REQUIRE(v[2] == 77);
+}
+
+TEST_CASE("front and back are the same slot with one element") {
+	Vector<int> v;
+	v.push_back(5);
+
+	REQUIRE(&v.front() == &v.back());
+}
+
+TEST_CASE("const access") {
+	Vector<int> v;
+	v.push_back(4);
+	v.push_back(5);
+	v.push_back(6);
+	const Vector<int>& cv = v;
+
+	REQUIRE(cv.front() == 4);
+	REQUIRE(cv.back() == 6);
+	REQUIRE(cv.data()[1] == 5);
+	REQUIRE(cv.at(2) == 6);
+}
+
+TEST_CASE("at") {
+	Vector<int> v;
+	v.push_back(10);
+	v.push_back(20);
+	v.push_back(30);
+
+	SECTION("valid indices return the element") {
+		REQUIRE(v.at(0) == 10);
+		REQUIRE(v.at(2) == 30);
+	}
+	SECTION("index equal to size throws") {
+		REQUIRE_THROWS_AS(v.at(3), std::out_of_range);
+	}
+	SECTION("index far past the end throws") {
+		REQUIRE_THROWS_AS(v.at(100), std::out_of_range);
+	}
+	SECTION("empty vector throws") {
+		Vector<int> e;
+		REQUIRE_THROWS_AS(e.at(0), std::out_of_range);
+	}
+	SECTION("at returns a reference") {
+		v.at(1) = 5;
+		REQUIRE(v[1] == 5);
+	}
+}
+
+TEST_CASE("pop_back destroys one element and keeps capacity") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.push_back(Counted(1));
+		v.push_back(Counted(2));
+		v.push_back(Counted(3));
+		std::size_t cap = v.capacity();
+		int destroyedBefore = Counted::destroyed;
+
+		v.pop_back();
+
+		REQUIRE(Counted::destroyed - destroyedBefore == 1);
+		REQUIRE(v.size() == 2);
+		REQUIRE(v.capacity() == cap);
+		REQUIRE(v.back().value == 2);
+		REQUIRE(Counted::live() == 2);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("clear destroys everything and keeps capacity") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.push_back(Counted(1));
+		v.push_back(Counted(2));
+		v.push_back(Counted(3));
+		v.push_back(Counted(4));
+		std::size_t cap = v.capacity();
+
+		v.clear();
+
+		REQUIRE(v.size() == 0);
+		REQUIRE(v.empty());
+		REQUIRE(v.capacity() == cap);
+		REQUIRE(Counted::live() == 0);
+
+		v.push_back(Counted(9));
+
+		REQUIRE(v.capacity() == cap);
+		REQUIRE(v[0].value == 9);
+		REQUIRE(Counted::live() == 1);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("clear on an empty vector") {
+	Vector<int> v;
+	v.clear();
+
+	REQUIRE(v.size() == 0);
+	REQUIRE(v.capacity() == 0);
+}
+
+TEST_CASE("emplace_back constructs in place when there is room") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.reserve(4);
+
+		v.emplace_back(5);
+
+		REQUIRE(Counted::constructed == 1);
+		REQUIRE(Counted::copied == 0);
+		REQUIRE(Counted::moved == 0);
+		REQUIRE(v[0].value == 5);
+		REQUIRE(Counted::live() == 1);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("emplace_back copies an lvalue and moves an rvalue") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.reserve(4);
+		Counted x(7);
+
+		v.emplace_back(x);
+
+		REQUIRE(Counted::copied == 1);
+		REQUIRE(Counted::moved == 0);
+
+		v.emplace_back(std::move(x));
+
+		REQUIRE(Counted::copied == 1);
+		REQUIRE(Counted::moved == 1);
+		REQUIRE(v[0].value == 7);
+		REQUIRE(v[1].value == 7);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("emplace_back when full relocates without copying") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.push_back(Counted(1));
+		REQUIRE(v.size() == v.capacity());
+		int constructedBefore = Counted::constructed;
+		int copiedBefore = Counted::copied;
+		int movedBefore = Counted::moved;
+
+		v.emplace_back(2);
+
+		REQUIRE(Counted::constructed - constructedBefore == 1);
+		REQUIRE(Counted::copied == copiedBefore);
+		REQUIRE(Counted::moved - movedBefore == 2);
+		REQUIRE(v[0].value == 1);
+		REQUIRE(v[1].value == 2);
+		REQUIRE(Counted::live() == 2);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("emplace_back forwards several arguments") {
+	Vector<std::string> v;
+	v.emplace_back(3, 'a');
+
+	REQUIRE(v.size() == 1);
+	REQUIRE(v[0] == "aaa");
+}
+
+TEST_CASE("emplace_back of an element from the same vector") {
+	Vector<std::string> v;
+	v.emplace_back("a string long enough to avoid small string optimization");
+	v.emplace_back(v[0]);
+	v.emplace_back(v[1]);
+	v.emplace_back(v[0]);
+
+	REQUIRE(v.size() == 4);
+	for (std::size_t i = 0; i < v.size(); ++i) {
+		REQUIRE(v[i] == "a string long enough to avoid small string optimization");
+	}
+}

@@ -192,3 +192,82 @@ template <typename T, typename Alloc>
 typename Vector<T, Alloc>::const_iterator Vector<T, Alloc>::cend() const noexcept {
 	return end();
 }
+
+template <typename T, typename Alloc>
+T* Vector<T, Alloc>::data() noexcept {
+	return data_;
+}
+
+template <typename T, typename Alloc>
+const T* Vector<T, Alloc>::data() const noexcept {
+	return data_;
+}
+
+template <typename T, typename Alloc>
+T& Vector<T, Alloc>::front() noexcept {
+	return data_[0];
+}
+
+template <typename T, typename Alloc>
+const T& Vector<T, Alloc>::front() const noexcept {
+	return data_[0];
+}
+
+template <typename T, typename Alloc>
+T& Vector<T, Alloc>::back() noexcept {
+	return data_[size_ - 1];
+}
+
+template <typename T, typename Alloc>
+const T& Vector<T, Alloc>::back() const noexcept {
+	return data_[size_ - 1];
+}
+
+template <typename T, typename Alloc>
+T& Vector<T, Alloc>::at(std::size_t index) {
+	if (index < size_) {
+		return data_[index];
+	}
+	throw std::out_of_range("Out of bounds");
+}
+
+template <typename T, typename Alloc>
+const T& Vector<T, Alloc>::at(std::size_t index) const{
+	if (index < size_) {
+		return data_[index];
+	}
+	throw std::out_of_range("Out of bounds");
+}
+
+template <typename T, typename Alloc>
+void Vector<T, Alloc>::pop_back() {
+	traits::destroy(alloc_, data_ + size_ - 1);
+	--size_;
+}
+
+template <typename T, typename Alloc>
+void Vector<T, Alloc>::clear() {
+	for (std::size_t i = 0; i < size_; ++i) {
+		traits::destroy(alloc_, data_ + i);
+	}
+	size_ = 0;
+}
+
+template <typename T, typename Alloc>
+template <typename... Args>
+void Vector<T, Alloc>::emplace_back(Args&&... args) {
+	if (size_ == capacity_) {
+		T temp(std::forward<Args>(args)...);
+		if (capacity_ == 0) {
+			reserve(1);
+		}
+		else {
+			reserve(capacity_ * 2);
+		}
+		traits::construct(alloc_, data_ + size_, std::move(temp));
+	}
+	else {
+		traits::construct(alloc_, data_ + size_, std::forward<Args>(args)...);
+	}
+	++size_;
+}

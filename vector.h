@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 #include <stdexcept>
+#include <initializer_list>
 
 template <typename T, typename Alloc = std::allocator<T>>
 class Vector {
@@ -22,6 +23,10 @@ public:
 
 	Vector(Vector&& other) noexcept;
 	Vector& operator=(Vector&& other) noexcept;
+
+	explicit Vector(std::size_t n);
+	Vector(std::size_t n, const T& value);
+	Vector(std::initializer_list<T> init);
 
 	std::size_t size() const;
 	std::size_t capacity() const;

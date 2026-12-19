@@ -9,6 +9,33 @@ Vector<T, Alloc>::Vector(const Alloc& alloc) : alloc_(alloc), data_(nullptr), si
 }
 
 template <typename T, typename Alloc>
+Vector<T, Alloc>::Vector(std::size_t n) : Vector() {
+	reserve(n);
+	for (std::size_t i = 0; i < n; i++) {
+		traits::construct(alloc_, data_ + i);
+		++size_;
+	}
+}
+
+template <typename T, typename Alloc>
+Vector<T, Alloc>::Vector(std::size_t n, const T& value) : Vector(){
+	reserve(n);
+	for (std::size_t i = 0; i < n; i++) {
+		traits::construct(alloc_, data_ + i, value);
+		++size_;
+	}
+}
+
+template <typename T, typename Alloc>
+Vector<T, Alloc>::Vector(std::initializer_list<T> init) : Vector(){
+	reserve(init.size());
+	for (const T& i : init) {
+		traits::construct(alloc_, data_ + size_, i);
+		++size_;
+	}
+}
+
+template <typename T, typename Alloc>
 Vector<T, Alloc>::~Vector() {
 	// Destroys all elements, no elements were constructed past size_
 	for (std::size_t i = 0; i < size_; ++i) {

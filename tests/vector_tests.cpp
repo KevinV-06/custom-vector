@@ -35,6 +35,35 @@ struct Counted {
 	static int live() {
 		return constructed + copied + moved - destroyed;
 	}
+
+	Counted() : value(0) {
+		++constructed;
+	}
+};
+
+struct Countdown {
+	int value;
+
+	inline static int live = 0;
+	inline static int copiesLeft = -1;
+
+	explicit Countdown(int v) : value(v) {
+		++live;
+	}
+
+	Countdown(const Countdown& other) : value(other.value) {
+		if (copiesLeft == 0) {
+			throw std::runtime_error("copy failed");
+		}
+		if (copiesLeft > 0) {
+			--copiesLeft;
+		}
+		++live;
+	}
+
+	~Countdown() {
+		--live;
+	}
 };
 
 TEST_CASE("Counted copy constructor") {
@@ -658,3 +687,116 @@ TEST_CASE("emplace_back of an element from the same vector") {
 		REQUIRE(v[i] == "a string long enough to avoid small string optimization");
 	}
 }
+TEST_CASE("Vector(n) value-initializes n elements") {
+	Vector<int> v(3);
+
+	REQUIRE(v.size() == 3);
+	REQUIRE(v[0] == 0);
+	REQUIRE(v[1] == 0);
+	REQUIRE(v[2] == 0);
+}
+
+TEST_CASE("Vector(n) constructs each element once") {
+	Counted::reset();
+	{
+		Vector<Counted> v(3);
+
+		REQUIRE(Counted::constructed == 3);
+		REQUIRE(Counted::copied == 0);
+		REQUIRE(Counted::moved == 0);
+		REQUIRE(Counted::live() == 3);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("Vector(0) is empty and allocates nothing") {
+	Vector<int> v(0);
+
+	REQUIRE(v.size() == 0);
+	REQUIRE(v.capacity() == 0);
+}
+
+TEST_CASE("Vector(n, value) fills with copies") {
+	Vector<int> v(3, 7);
+
+	REQUIRE(v.size() == 3);
+	REQUIRE(v[0] == 7);
+	REQUIRE(v[1] == 7);
+	REQUIRE(v[2] == 7);
+}
+
+TEST_CASE("Vector(n, value) copies the value once per element") {
+	Counted::reset();
+	{
+		Counted seed(5);
+		Vector<Counted> v(3, seed);
+
+		REQUIRE(Counted::constructed == 1);
+		REQUIRE(Counted::copied == 3);
+		REQUIRE(Counted::moved == 0);
+		REQUIRE(Counted::live() == 4);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("Vector(n, value) cleans up when a copy throws") {
+	Countdown::live = 0;
+	Countdown::copiesLeft = -1;
+	{
+		Countdown seed(1);
+		Countdown::copiesLeft = 2;
+
+		REQUIRE_THROWS_AS(Vector<Countdown>(5, seed), std::runtime_error);
+
+		Countdown::copiesLeft = -1;
+		REQUIRE(Countdown::live == 1);
+	}
+	REQUIRE(Countdown::live == 0);
+}
+
+TEST_CASE("initializer list constructor") {
+	Vector<int> v{1, 2, 3};
+
+	REQUIRE(v.size() == 3);
+	REQUIRE(v[0] == 1);
+	REQUIRE(v[1] == 2);
+	REQUIRE(v[2] == 3);
+}
+
+TEST_CASE("initializer list works with copy-list-initialization") {
+	Vector<int> v = {4, 5};
+
+	REQUIRE(v.size() == 2);
+	REQUIRE(v[1] == 5);
+}
+
+TEST_CASE("empty braces make an empty vector") {
+	Vector<int> v{};
+
+	REQUIRE(v.size() == 0);
+	REQUIRE(v.capacity() == 0);
+}
+
+TEST_CASE("parentheses and braces choose different constructors") {
+	Vector<int> a(3, 7);
+	Vector<int> b{3, 7};
+
+	REQUIRE(a.size() == 3);
+	REQUIRE(b.size() == 2);
+	REQUIRE(b[0] == 3);
+	REQUIRE(b[1] == 7);
+}
+
+TEST_CASE("initializer list copies each element once") {
+	Counted::reset();
+	{
+		Vector<Counted> v{Counted(1), Counted(2)};
+
+		REQUIRE(Counted::constructed == 2);
+		REQUIRE(Counted::copied == 2);
+		REQUIRE(Counted::moved == 0);
+		REQUIRE(Counted::live() == 2);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+

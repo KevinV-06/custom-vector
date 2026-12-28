@@ -29,8 +29,8 @@ Vector<T, Alloc>::Vector(std::size_t n, const T& value) : Vector(){
 template <typename T, typename Alloc>
 Vector<T, Alloc>::Vector(std::initializer_list<T> init) : Vector(){
 	reserve(init.size());
-	for (const T& i : init) {
-		traits::construct(alloc_, data_ + size_, i);
+	for (const T& x : init) {
+		traits::construct(alloc_, data_ + size_, x);
 		++size_;
 	}
 }
@@ -108,34 +108,10 @@ bool Vector<T, Alloc>::empty() const {
 
 template <typename T, typename Alloc>
 void Vector<T, Alloc>::reserve(std::size_t new_cap) {
-	// New block should only be allocated if the new capacity is greater than the current capacity
 	if (capacity_ >= new_cap) {
 		return;
 	}
-	T* new_data = traits::allocate(alloc_, new_cap);
-	// Moves if the move constructor is noexcept, copies otherwise, so a throw doesn't lose the original state
-	std::size_t i = 0;
-	try {
-		for (; i < size_; ++i) {
-			traits::construct(alloc_, new_data + i, std::move_if_noexcept(data_[i]));
-		}
-	}
-	catch (...) {
-		// If an exception is thrown, destroy all elements that were constructed in the new block and free the memory
-		for (std::size_t j = 0; j < i; ++j) {
-			traits::destroy(alloc_, new_data + j);
-		}
-		traits::deallocate(alloc_, new_data, new_cap);
-		throw;
-	}
-	for (std::size_t n = 0; n < size_; ++n) {
-		traits::destroy(alloc_, data_ + n);
-	}
-	if (data_ != nullptr) {
-		traits::deallocate(alloc_, data_, capacity_);
-	}
-	data_ = new_data;
-	capacity_ = new_cap;
+	reallocate(new_cap);
 }
 
 template <typename T, typename Alloc>
@@ -297,4 +273,78 @@ void Vector<T, Alloc>::emplace_back(Args&&... args) {
 		traits::construct(alloc_, data_ + size_, std::forward<Args>(args)...);
 	}
 	++size_;
+}
+
+template <typename T, typename Alloc>
+void Vector<T, Alloc>::resize(std::size_t n, const T& value) {
+	if (n < size_) {
+		while (n < size_) {
+			pop_back();
+		}
+		return;
+	}
+	T temp(value);
+	if (n > capacity_) {
+		reserve(n);
+	}
+	while (size_ < n) {
+		traits::construct(alloc_, data_ + size_, temp);
+		++size_;
+	}
+}
+
+template <typename T, typename Alloc>
+void Vector<T, Alloc>::resize(std::size_t n) {
+	if (n <= size_) {
+		while (size_ > n) {
+			pop_back();
+		}
+		return;
+	}
+	if (n > capacity_) {
+		reserve(n);
+	}
+	while (size_ < n) {
+		traits::construct(alloc_, data_ + size_);
+		++size_;
+	}
+}
+
+template <typename T, typename Alloc>
+void Vector<T, Alloc>::reallocate(std::size_t new_cap) {
+	T* new_data = nullptr;
+	if (new_cap > 0) {
+		new_data = traits::allocate(alloc_, new_cap);
+	}
+	// Moves if the move constructor is noexcept, copies otherwise, so a throw doesn't lose the original state
+	std::size_t i = 0;
+	try {
+		for (; i < size_; ++i) {
+			traits::construct(alloc_, new_data + i, std::move_if_noexcept(data_[i]));
+		}
+	}
+	catch (...) {
+		// If an exception is thrown, destroy all elements that were constructed in the new block and free the memory
+		for (std::size_t j = 0; j < i; ++j) {
+			traits::destroy(alloc_, new_data + j);
+		}
+		traits::deallocate(alloc_, new_data, new_cap);
+		throw;
+	}
+	for (std::size_t n = 0; n < size_; ++n) {
+		traits::destroy(alloc_, data_ + n);
+	}
+	if (data_ != nullptr) {
+		traits::deallocate(alloc_, data_, capacity_);
+	}
+	data_ = new_data;
+	capacity_ = new_cap;
+}
+
+template <typename T, typename Alloc>
+void Vector<T, Alloc>::shrink_to_fit() {
+	if (size_ == capacity_) {
+		return;
+	}
+	reallocate(size_);
 }

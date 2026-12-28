@@ -800,3 +800,132 @@ TEST_CASE("initializer list copies each element once") {
 	REQUIRE(Counted::live() == 0);
 }
 
+TEST_CASE("resize smaller destroys the extra elements and keeps capacity") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.push_back(Counted(1));
+		v.push_back(Counted(2));
+		v.push_back(Counted(3));
+		v.push_back(Counted(4));
+		std::size_t cap = v.capacity();
+		int destroyedBefore = Counted::destroyed;
+
+		v.resize(2);
+
+		REQUIRE(Counted::destroyed - destroyedBefore == 2);
+		REQUIRE(v.size() == 2);
+		REQUIRE(v.capacity() == cap);
+		REQUIRE(v[0].value == 1);
+		REQUIRE(v[1].value == 2);
+		REQUIRE(Counted::live() == 2);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("resize to zero empties the vector and keeps capacity") {
+	Vector<int> v{ 1, 2, 3 };
+	std::size_t cap = v.capacity();
+
+	v.resize(0);
+
+	REQUIRE(v.size() == 0);
+	REQUIRE(v.capacity() == cap);
+}
+
+TEST_CASE("resize larger keeps old elements and value-initializes new ones") {
+	Vector<int> v{ 1, 2, 3 };
+
+	v.resize(5);
+
+	REQUIRE(v.size() == 5);
+	REQUIRE(v[0] == 1);
+	REQUIRE(v[1] == 2);
+	REQUIRE(v[2] == 3);
+	REQUIRE(v[3] == 0);
+	REQUIRE(v[4] == 0);
+}
+
+TEST_CASE("resize with a value fills the new slots with copies") {
+	Vector<int> v{ 1, 2 };
+
+	v.resize(4, 9);
+
+	REQUIRE(v.size() == 4);
+	REQUIRE(v[0] == 1);
+	REQUIRE(v[1] == 2);
+	REQUIRE(v[2] == 9);
+	REQUIRE(v[3] == 9);
+}
+
+TEST_CASE("resize with an element of the same vector") {
+	Vector<std::string> v;
+	v.push_back("a string long enough to avoid small string optimization");
+
+	v.resize(50, v[0]);
+
+	REQUIRE(v.size() == 50);
+	for (std::size_t i = 0; i < v.size(); ++i) {
+		REQUIRE(v[i] == "a string long enough to avoid small string optimization");
+	}
+}
+
+TEST_CASE("resize keeps size consistent when a copy throws") {
+	Countdown::live = 0;
+	Countdown::copiesLeft = -1;
+	{
+		Countdown seed(1);
+		Vector<Countdown> v;
+		Countdown::copiesLeft = 3;
+
+		REQUIRE_THROWS_AS(v.resize(5, seed), std::runtime_error);
+
+		Countdown::copiesLeft = -1;
+		REQUIRE(v.size() == 2);
+		REQUIRE(Countdown::live == 3);
+	}
+	REQUIRE(Countdown::live == 0);
+}
+
+TEST_CASE("shrink_to_fit reduces capacity to size without copying") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.reserve(10);
+		v.push_back(Counted(1));
+		v.push_back(Counted(2));
+		v.push_back(Counted(3));
+		int copiedBefore = Counted::copied;
+
+		v.shrink_to_fit();
+
+		REQUIRE(v.capacity() == 3);
+		REQUIRE(v.size() == 3);
+		REQUIRE(Counted::copied == copiedBefore);
+		REQUIRE(v[0].value == 1);
+		REQUIRE(v[2].value == 3);
+		REQUIRE(Counted::live() == 3);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("shrink_to_fit on an empty vector frees the block") {
+	Vector<int> v;
+	v.reserve(8);
+
+	v.shrink_to_fit();
+
+	REQUIRE(v.size() == 0);
+	REQUIRE(v.capacity() == 0);
+	REQUIRE(v.data() == nullptr);
+}
+
+TEST_CASE("shrink_to_fit does nothing when capacity already equals size") {
+	Vector<int> v{ 1, 2, 3 };
+	int* before = v.data();
+
+	v.shrink_to_fit();
+
+	REQUIRE(v.capacity() == 3);
+	REQUIRE(v.data() == before);
+}

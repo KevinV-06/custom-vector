@@ -58,6 +58,11 @@ public:
 	template <typename... Args>
 	void emplace_back(Args&&... args);
 
+	void resize(std::size_t n);
+	void resize(std::size_t n, const T& value);
+
+	void shrink_to_fit();
+
 private:
 	Alloc alloc_;
 	// Start of the allocated block of memory.
@@ -66,6 +71,9 @@ private:
 	std::size_t size_;
 	// Number of elements that can be stored in the currently allocated memory block.
 	std::size_t capacity_;
+
+	//Helper for shrink_to_fit
+	void reallocate(std::size_t new_cap);
 };
 
 #include "vector.cpp"    

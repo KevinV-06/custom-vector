@@ -63,6 +63,12 @@ public:
 
 	void shrink_to_fit();
 
+	iterator erase(const_iterator pos);
+	iterator erase(const_iterator first, const_iterator last);
+
+	iterator insert(const_iterator pos, const T& value);
+	iterator insert(const_iterator pos, T&& value);
+
 private:
 	Alloc alloc_;
 	// Start of the allocated block of memory.

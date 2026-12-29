@@ -348,3 +348,54 @@ void Vector<T, Alloc>::shrink_to_fit() {
 	}
 	reallocate(size_);
 }
+
+template <typename T, typename Alloc>
+typename Vector<T, Alloc>::iterator Vector<T, Alloc>::erase(const_iterator pos) {
+	return erase(pos, pos + 1);
+}
+
+template <typename T, typename Alloc>
+typename Vector<T, Alloc>::iterator Vector<T, Alloc>::erase(const_iterator first, const_iterator last) {
+	std::size_t index = first - cbegin();
+	std::size_t count = last - first;
+	if (count == 0) {
+		return data_ + index;
+	}
+	for (std::size_t i = index; i + count < size_; ++i) {
+		data_[i] = std::move(data_[i + count]);
+	}
+	for (std::size_t k = 0; k < count; ++k) {
+		pop_back();
+	}
+	return data_ + index;
+}
+
+template <typename T, typename Alloc>
+typename Vector<T, Alloc>::iterator Vector<T, Alloc>::insert(const_iterator pos, const T& value) {
+	T temp(value);
+	return insert(pos, std::move(temp));
+}
+
+template <typename T, typename Alloc>
+typename Vector<T, Alloc>::iterator Vector<T, Alloc>::insert(const_iterator pos, T&& value) {
+	std::size_t index = pos - cbegin();
+	if (index == size_) {
+		push_back(std::move(value));
+		return data_ + index;
+	}
+	if (size_ == capacity_){
+		if (capacity_ == 0) {
+			reserve(1);
+		}
+		else {
+			reserve(capacity_ * 2);
+		}
+	}
+	traits::construct(alloc_, data_ + size_, std::move(data_[size_ - 1]));
+	++size_;
+	for (std::size_t i = size_ - 2; i > index; i--) {
+		data_[i] = std::move(data_[i - 1]);
+	}
+	data_[index] = std::move(value);
+	return data_ + index;
+}

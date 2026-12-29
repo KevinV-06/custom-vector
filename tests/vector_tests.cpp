@@ -9,6 +9,9 @@ struct Counted {
 	inline static int moved = 0;
 	inline static int destroyed = 0;
 
+	inline static int copyAssigned = 0;
+	inline static int moveAssigned = 0;
+
 	explicit Counted(int v) : value(v) {
 		++constructed;
 	}
@@ -38,6 +41,18 @@ struct Counted {
 
 	Counted() : value(0) {
 		++constructed;
+	}
+
+	Counted& operator=(const Counted& other) {
+		value = other.value;
+		++copyAssigned;
+		return *this;
+	}
+
+	Counted& operator=(Counted&& other) noexcept {
+		value = other.value;
+		++moveAssigned;
+		return *this;
 	}
 };
 
@@ -928,4 +943,211 @@ TEST_CASE("shrink_to_fit does nothing when capacity already equals size") {
 
 	REQUIRE(v.capacity() == 3);
 	REQUIRE(v.data() == before);
+}
+
+TEST_CASE("erase in the middle shifts the tail left") {
+	Vector<int> v{ 10, 20, 30, 40 };
+
+	auto it = v.erase(v.begin() + 1);
+
+	REQUIRE(v.size() == 3);
+	REQUIRE(v[0] == 10);
+	REQUIRE(v[1] == 30);
+	REQUIRE(v[2] == 40);
+	REQUIRE(it == v.begin() + 1);
+	REQUIRE(*it == 30);
+}
+
+TEST_CASE("erase of the last element returns end") {
+	Vector<int> v{ 1, 2, 3 };
+
+	auto it = v.erase(v.begin() + 2);
+
+	REQUIRE(v.size() == 2);
+	REQUIRE(v[1] == 2);
+	REQUIRE(it == v.end());
+}
+
+TEST_CASE("erase of the only element leaves an empty vector") {
+	Vector<int> v{ 5 };
+
+	v.erase(v.begin());
+
+	REQUIRE(v.empty());
+	REQUIRE(v.begin() == v.end());
+}
+
+TEST_CASE("erase a range removes it and closes the gap") {
+	Vector<int> v{ 1, 2, 3, 4, 5 };
+
+	auto it = v.erase(v.begin() + 1, v.begin() + 3);
+
+	REQUIRE(v.size() == 3);
+	REQUIRE(v[0] == 1);
+	REQUIRE(v[1] == 4);
+	REQUIRE(v[2] == 5);
+	REQUIRE(*it == 4);
+}
+
+TEST_CASE("erase of an empty range does nothing") {
+	Vector<int> v{ 1, 2, 3 };
+
+	auto it = v.erase(v.begin() + 1, v.begin() + 1);
+
+	REQUIRE(v.size() == 3);
+	REQUIRE(v[0] == 1);
+	REQUIRE(v[1] == 2);
+	REQUIRE(v[2] == 3);
+	REQUIRE(it == v.begin() + 1);
+}
+
+TEST_CASE("erase destroys exactly the removed elements and keeps capacity") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.push_back(Counted(1));
+		v.push_back(Counted(2));
+		v.push_back(Counted(3));
+		v.push_back(Counted(4));
+		std::size_t cap = v.capacity();
+		int destroyedBefore = Counted::destroyed;
+
+		v.erase(v.begin() + 1, v.begin() + 3);
+
+		REQUIRE(Counted::destroyed - destroyedBefore == 2);
+		REQUIRE(v.size() == 2);
+		REQUIRE(v.capacity() == cap);
+		REQUIRE(v[0].value == 1);
+		REQUIRE(v[1].value == 4);
+		REQUIRE(Counted::live() == 2);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("insert in the middle shifts the tail right and returns the new element") {
+	Vector<int> v{ 1, 2, 3, 4 };
+
+	auto it = v.insert(v.begin() + 1, 9);
+
+	REQUIRE(v.size() == 5);
+	REQUIRE(v[0] == 1);
+	REQUIRE(v[1] == 9);
+	REQUIRE(v[2] == 2);
+	REQUIRE(v[3] == 3);
+	REQUIRE(v[4] == 4);
+	REQUIRE(it == v.begin() + 1);
+	REQUIRE(*it == 9);
+}
+
+TEST_CASE("insert at the front") {
+	Vector<int> v{ 1, 2, 3 };
+
+	v.insert(v.begin(), 0);
+
+	REQUIRE(v.size() == 4);
+	REQUIRE(v[0] == 0);
+	REQUIRE(v[1] == 1);
+	REQUIRE(v[3] == 3);
+}
+
+TEST_CASE("insert at the end") {
+	Vector<int> v{ 1, 2 };
+
+	auto it = v.insert(v.end(), 3);
+
+	REQUIRE(v.size() == 3);
+	REQUIRE(v[2] == 3);
+	REQUIRE(*it == 3);
+}
+
+TEST_CASE("insert into an empty vector") {
+	Vector<int> v;
+
+	auto it = v.insert(v.begin(), 7);
+
+	REQUIRE(v.size() == 1);
+	REQUIRE(v[0] == 7);
+	REQUIRE(*it == 7);
+}
+
+TEST_CASE("insert uses spare capacity without reallocating") {
+	Vector<int> v{ 1, 2, 3 };
+	v.reserve(10);
+	int* before = v.data();
+
+	v.insert(v.begin() + 1, 9);
+
+	REQUIRE(v.data() == before);
+	REQUIRE(v.capacity() == 10);
+	REQUIRE(v[1] == 9);
+}
+
+TEST_CASE("insert into a full vector grows and keeps every element") {
+	Vector<int> v{ 1, 2, 3, 4 };
+	REQUIRE(v.size() == v.capacity());
+
+	v.insert(v.begin() + 2, 9);
+
+	REQUIRE(v.size() == 5);
+	REQUIRE(v.capacity() == 8);
+	REQUIRE(v[0] == 1);
+	REQUIRE(v[1] == 2);
+	REQUIRE(v[2] == 9);
+	REQUIRE(v[3] == 3);
+	REQUIRE(v[4] == 4);
+}
+
+TEST_CASE("insert of an rvalue never copies") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.reserve(8);
+		v.push_back(Counted(1));
+		v.push_back(Counted(2));
+		v.push_back(Counted(3));
+		int copiedBefore = Counted::copied;
+
+		v.insert(v.begin() + 1, Counted(9));
+
+		REQUIRE(Counted::copied == copiedBefore);
+		REQUIRE(v.size() == 4);
+		REQUIRE(v[0].value == 1);
+		REQUIRE(v[1].value == 9);
+		REQUIRE(v[2].value == 2);
+		REQUIRE(v[3].value == 3);
+		REQUIRE(Counted::live() == 4);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("insert of an lvalue copies it once") {
+	Counted::reset();
+	{
+		Vector<Counted> v;
+		v.reserve(8);
+		v.push_back(Counted(1));
+		v.push_back(Counted(2));
+		Counted x(9);
+		int copiedBefore = Counted::copied;
+
+		v.insert(v.begin() + 1, x);
+
+		REQUIRE(Counted::copied - copiedBefore == 1);
+		REQUIRE(v[1].value == 9);
+		REQUIRE(Counted::live() == 4);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("insert of an element from the same vector") {
+	const std::string big = "a string long enough to avoid small string optimization";
+	Vector<std::string> v{ "b", big };
+	REQUIRE(v.size() == v.capacity());
+
+	v.insert(v.begin(), v[1]);
+
+	REQUIRE(v.size() == 3);
+	REQUIRE(v[0] == big);
+	REQUIRE(v[1] == "b");
+	REQUIRE(v[2] == big);
 }

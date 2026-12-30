@@ -30,6 +30,7 @@ target_link_libraries(vector_tests PRIVATE Catch2::Catch2WithMain)
 
 if (MSVC)
   target_compile_options(vector_tests PRIVATE /fsanitize=address)
+  target_compile_options(vector_tests PRIVATE /W4)
 endif()
 
 include(CTest)

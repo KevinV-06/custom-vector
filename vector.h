@@ -5,6 +5,7 @@
 #include <utility>
 #include <stdexcept>
 #include <initializer_list>
+#include <algorithm>
 
 template <typename T, typename Alloc = std::allocator<T>>
 class Vector {
@@ -28,9 +29,9 @@ public:
 	Vector(std::size_t n, const T& value);
 	Vector(std::initializer_list<T> init);
 
-	std::size_t size() const;
-	std::size_t capacity() const;
-	bool empty() const;
+	std::size_t size() const noexcept;
+	std::size_t capacity() const noexcept;
+	bool empty() const noexcept;
 
 	void reserve(std::size_t new_cap);
 	void push_back(const T& value);
@@ -53,8 +54,8 @@ public:
 	const T& back() const noexcept;
 	T& at(std::size_t index);
 	const T& at(std::size_t index) const;
-	void pop_back();
-	void clear();
+	void pop_back() noexcept;
+	void clear() noexcept;
 	template <typename... Args>
 	void emplace_back(Args&&... args);
 
@@ -83,7 +84,7 @@ private:
 	// Number of elements that can be stored in the currently allocated memory block.
 	std::size_t capacity_;
 
-	//Helper for shrink_to_fit
+	//Shared by reserve and shrink_to_fit
 	void reallocate(std::size_t new_cap);
 };
 
@@ -98,4 +99,5 @@ bool operator!=(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b);
 
 template <typename T, typename Alloc>
 bool operator<(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b);
+
 #include "vector.cpp"    

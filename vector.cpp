@@ -92,17 +92,17 @@ Vector<T, Alloc>& Vector<T, Alloc>::operator=(Vector&& other) noexcept {
 	return *this;
 }
 template <typename T, typename Alloc>
-std::size_t Vector<T, Alloc>::size() const{
+std::size_t Vector<T, Alloc>::size() const noexcept {
 	return size_;
 }
 
 template <typename T, typename Alloc>
-std::size_t Vector<T, Alloc>::capacity() const {
+std::size_t Vector<T, Alloc>::capacity() const noexcept {
 	return capacity_;
 }
 
 template <typename T, typename Alloc>
-bool Vector<T, Alloc>::empty() const {
+bool Vector<T, Alloc>::empty() const noexcept {
 	return size_ == 0;
 }
 
@@ -243,13 +243,13 @@ const T& Vector<T, Alloc>::at(std::size_t index) const{
 }
 
 template <typename T, typename Alloc>
-void Vector<T, Alloc>::pop_back() {
+void Vector<T, Alloc>::pop_back() noexcept {
 	traits::destroy(alloc_, data_ + size_ - 1);
 	--size_;
 }
 
 template <typename T, typename Alloc>
-void Vector<T, Alloc>::clear() {
+void Vector<T, Alloc>::clear() noexcept {
 	for (std::size_t i = 0; i < size_; ++i) {
 		traits::destroy(alloc_, data_ + i);
 	}
@@ -331,8 +331,8 @@ void Vector<T, Alloc>::reallocate(std::size_t new_cap) {
 		traits::deallocate(alloc_, new_data, new_cap);
 		throw;
 	}
-	for (std::size_t n = 0; n < size_; ++n) {
-		traits::destroy(alloc_, data_ + n);
+	for (std::size_t j = 0; j < size_; ++j) {
+		traits::destroy(alloc_, data_ + j);
 	}
 	if (data_ != nullptr) {
 		traits::deallocate(alloc_, data_, capacity_);
@@ -430,7 +430,6 @@ bool operator==(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b) {
 	}
 	return std::equal(a.begin(), a.end(), b.begin());
 }
-
 
 template <typename T, typename Alloc>
 bool operator!=(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b) {

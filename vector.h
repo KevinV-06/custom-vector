@@ -69,6 +69,11 @@ public:
 	iterator insert(const_iterator pos, const T& value);
 	iterator insert(const_iterator pos, T&& value);
 
+	Alloc get_allocator() const noexcept;
+	std::size_t max_size() const noexcept;
+
+	void swap(Vector& other) noexcept;
+
 private:
 	Alloc alloc_;
 	// Start of the allocated block of memory.
@@ -82,4 +87,15 @@ private:
 	void reallocate(std::size_t new_cap);
 };
 
+template <typename T, typename Alloc>
+void swap(Vector<T, Alloc>& a, Vector<T, Alloc>& b) noexcept;
+
+template <typename T, typename Alloc>
+bool operator==(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b);
+
+template <typename T, typename Alloc>
+bool operator!=(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b);
+
+template <typename T, typename Alloc>
+bool operator<(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b);
 #include "vector.cpp"    

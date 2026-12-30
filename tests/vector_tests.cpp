@@ -1151,3 +1151,124 @@ TEST_CASE("insert of an element from the same vector") {
 	REQUIRE(v[1] == "b");
 	REQUIRE(v[2] == big);
 }
+
+TEST_CASE("swap exchanges contents and capacity without touching elements") {
+	Counted::reset();
+	{
+		Vector<Counted> a;
+		a.push_back(Counted(1));
+		a.push_back(Counted(2));
+		Vector<Counted> b;
+		b.push_back(Counted(9));
+		std::size_t capA = a.capacity();
+		std::size_t capB = b.capacity();
+		int constructedBefore = Counted::constructed;
+		int copiedBefore = Counted::copied;
+		int movedBefore = Counted::moved;
+		int destroyedBefore = Counted::destroyed;
+		int copyAssignedBefore = Counted::copyAssigned;
+		int moveAssignedBefore = Counted::moveAssigned;
+
+		a.swap(b);
+
+		REQUIRE(a.size() == 1);
+		REQUIRE(a[0].value == 9);
+		REQUIRE(b.size() == 2);
+		REQUIRE(b[0].value == 1);
+		REQUIRE(b[1].value == 2);
+		REQUIRE(a.capacity() == capB);
+		REQUIRE(b.capacity() == capA);
+		REQUIRE(Counted::constructed == constructedBefore);
+		REQUIRE(Counted::copied == copiedBefore);
+		REQUIRE(Counted::moved == movedBefore);
+		REQUIRE(Counted::destroyed == destroyedBefore);
+		REQUIRE(Counted::copyAssigned == copyAssignedBefore);
+		REQUIRE(Counted::moveAssigned == moveAssignedBefore);
+		REQUIRE(Counted::live() == 3);
+	}
+	REQUIRE(Counted::live() == 0);
+}
+
+TEST_CASE("swap with an empty vector") {
+	Vector<int> a{ 1, 2, 3 };
+	Vector<int> b;
+
+	a.swap(b);
+
+	REQUIRE(a.empty());
+	REQUIRE(a.capacity() == 0);
+	REQUIRE(a.data() == nullptr);
+	REQUIRE(b.size() == 3);
+	REQUIRE(b[0] == 1);
+	REQUIRE(b[2] == 3);
+}
+
+TEST_CASE("non-member swap") {
+	Vector<int> a{ 1, 2 };
+	Vector<int> b{ 3 };
+
+	swap(a, b);
+
+	REQUIRE(a.size() == 1);
+	REQUIRE(a[0] == 3);
+	REQUIRE(b.size() == 2);
+	REQUIRE(b[1] == 2);
+}
+
+TEST_CASE("equality compares size and every element") {
+	Vector<int> a{ 1, 2, 3 };
+
+	SECTION("equal vectors") {
+		Vector<int> b{ 1, 2, 3 };
+		REQUIRE(a == b);
+		REQUIRE_FALSE(a != b);
+	}
+	SECTION("same size, different element") {
+		Vector<int> c{ 1, 2, 4 };
+		REQUIRE(a != c);
+		REQUIRE_FALSE(a == c);
+	}
+	SECTION("different size") {
+		Vector<int> d{ 1, 2 };
+		REQUIRE(a != d);
+		REQUIRE_FALSE(a == d);
+	}
+	SECTION("two empty vectors") {
+		Vector<int> e1;
+		Vector<int> e2;
+		REQUIRE(e1 == e2);
+	}
+}
+
+TEST_CASE("less-than compares lexicographically") {
+	SECTION("first difference decides") {
+		Vector<int> a{ 1, 2 };
+		Vector<int> b{ 1, 3 };
+		REQUIRE(a < b);
+		REQUIRE_FALSE(b < a);
+	}
+	SECTION("a prefix is smaller") {
+		Vector<int> a{ 1, 2 };
+		Vector<int> b{ 1, 2, 3 };
+		REQUIRE(a < b);
+		REQUIRE_FALSE(b < a);
+	}
+	SECTION("an earlier difference beats length") {
+		Vector<int> a{ 1, 3 };
+		Vector<int> b{ 1, 2, 3 };
+		REQUIRE_FALSE(a < b);
+		REQUIRE(b < a);
+	}
+	SECTION("equal vectors are not less than each other") {
+		Vector<int> a{ 1, 2 };
+		Vector<int> b{ 1, 2 };
+		REQUIRE_FALSE(a < b);
+		REQUIRE_FALSE(b < a);
+	}
+}
+
+TEST_CASE("get_allocator returns an equal allocator") {
+	Vector<int> v;
+
+	REQUIRE(v.get_allocator() == std::allocator<int>());
+}

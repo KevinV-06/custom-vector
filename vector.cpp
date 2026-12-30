@@ -399,3 +399,45 @@ typename Vector<T, Alloc>::iterator Vector<T, Alloc>::insert(const_iterator pos,
 	data_[index] = std::move(value);
 	return data_ + index;
 }
+
+template <typename T, typename Alloc>
+Alloc Vector<T, Alloc>::get_allocator() const noexcept {
+	return alloc_;
+}
+
+template <typename T, typename Alloc>
+std::size_t Vector<T, Alloc>::max_size() const noexcept {
+	return traits::max_size(alloc_);
+}
+
+template <typename T, typename Alloc>
+void Vector<T, Alloc>::swap(Vector& other) noexcept {
+	std::swap(this->data_, other.data_);
+	std::swap(this->size_, other.size_);
+	std::swap(this->capacity_, other.capacity_);
+	std::swap(this->alloc_, other.alloc_);
+}
+
+template <typename T, typename Alloc>
+void swap(Vector<T, Alloc>& a, Vector<T, Alloc>& b) noexcept {
+	a.swap(b);
+}
+
+template <typename T, typename Alloc>
+bool operator==(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b) {
+	if (a.size() != b.size()) {
+		return false;
+	}
+	return std::equal(a.begin(), a.end(), b.begin());
+}
+
+
+template <typename T, typename Alloc>
+bool operator!=(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b) {
+	return !(a == b);
+}
+
+template <typename T, typename Alloc>
+bool operator<(const Vector<T, Alloc>& a, const Vector<T, Alloc>& b) {
+	return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end());
+}
